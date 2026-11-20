@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 test('submits a trimmed email and displays the double opt-in success message', async () => {
-  subscribeMock.mockResolvedValue({ status: 201 })
+  subscribeMock.mockResolvedValue({ status: 202 })
   renderSubscription()
 
   await userEvent.type(
@@ -34,15 +34,17 @@ test('submits a trimmed email and displays the double opt-in success message', a
   )
   await userEvent.click(screen.getByRole('button', { name: 'Inform me' }))
 
-  await waitFor(() => expect(subscribeMock).toHaveBeenCalledWith('reader@example.com'))
+  await waitFor(() =>
+    expect(subscribeMock).toHaveBeenCalledWith('reader@example.com', 'EN'),
+  )
   expect(
     await screen.findByText(
-      'Thank you for subscribing! Please check your inbox to confirm your email address.',
+      'If this address needs confirmation, check your inbox and spam folder for a message from Deer On Tour. If it does not arrive, please try again in a few minutes.',
     ),
   ).toBeInTheDocument()
 })
 
-test('displays the backend message for an existing subscription response', async () => {
+test('displays the privacy-preserving response for an existing subscription', async () => {
   subscribeMock.mockResolvedValue({
     status: 200,
     message: 'Żądanie zostało przyjęte',
@@ -55,7 +57,11 @@ test('displays the backend message for an existing subscription response', async
   )
   await userEvent.click(screen.getByRole('button', { name: 'Inform me' }))
 
-  expect(await screen.findByText('Żądanie zostało przyjęte')).toBeInTheDocument()
+  expect(
+    await screen.findByText(
+      'If this address needs confirmation, check your inbox and spam folder for a message from Deer On Tour. If it does not arrive, please try again in a few minutes.',
+    ),
+  ).toBeInTheDocument()
 })
 
 test.each(['', 'not-an-email'])(
@@ -75,7 +81,7 @@ test.each(['', 'not-an-email'])(
 )
 
 test('submits on Enter', async () => {
-  subscribeMock.mockResolvedValue({ status: 201 })
+  subscribeMock.mockResolvedValue({ status: 202 })
   renderSubscription()
 
   const input = screen.getByRole('textbox', { name: 'Email address for newsletter' })

@@ -1,6 +1,7 @@
 const Post = require('../models/post')
 const PostTranslation = require('../models/postTranslation')
 const sequelize = require('../util/database')
+const { QueryTypes } = require('sequelize')
 
 const translationFields = [
   'language',
@@ -32,6 +33,43 @@ const translationInclude = (language) => ({
   where: { language },
   required: true,
 })
+
+const normalizeSearchText = (text) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+
+const escapeLikeTerm = (term) => term.replace(/[!%_]/g, '!$&')
+
+const searchFields = [
+  `translate(lower(COALESCE(pt.title, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(pt.subtitle, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(pt.country_label, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(p.country, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(p.continent, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(pt.text_lead, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+  `translate(lower(COALESCE(pt.text_paragraphs::text, '')), 'ąćęłńóśźż', 'acelnoszz')`,
+]
+
+const searchRankConditions = [
+  `${searchFields[0]} LIKE :phrase ESCAPE '!'`,
+  `${searchFields[1]} LIKE :phrase ESCAPE '!'`,
+  `(${searchFields.slice(2, 5)
+    .map((field) => `${field} LIKE :phrase ESCAPE '!'`)
+    .join(' OR ')})`,
+  `${searchFields[5]} LIKE :phrase ESCAPE '!'`,
+  `${searchFields[6]} LIKE :phrase ESCAPE '!'`,
+]
+
+const parsePositiveInteger = (value, defaultValue, maximum) => {
+  if (value === undefined) return defaultValue
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null
+
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) && parsed <= maximum ? parsed : null
+}
 
 const serializePost = (post) => {
   const postData = post.toJSON()
@@ -101,6 +139,108 @@ const listPosts = (req, res) => {
 
 exports.getPosts = (req, res) => listPosts(req, res)
 exports.getPostByCountry = (req, res) => listPosts(req, res)
+
+exports.searchPosts = async (req, res) => {
+  const language = getLanguage(req, res)
+  if (!language) return
+
+  const rawQuery = req.query.q
+  if (typeof rawQuery !== 'string' || !rawQuery.trim() || rawQuery.trim().length > 200) {
+    return res.status(400).json({
+      message: 'Parametr q musi zawierać od 1 do 200 znaków',
+    })
+  }
+
+  const page = parsePositiveInteger(req.query.page, 1, 100000)
+  const limit = parsePositiveInteger(req.query.limit, 12, 100)
+  if (page === null || limit === null) {
+    return res.status(400).json({
+      message: 'Parametry page i limit muszą być dodatnimi liczbami całkowitymi',
+    })
+  }
+
+  const normalizedQuery = normalizeSearchText(rawQuery.trim()).replace(/\s+/g, ' ')
+  const terms = [...new Set(normalizedQuery.split(' '))]
+  const termConditions = terms.map((_, index) =>
+    `(${searchFields.map((field) => `${field} LIKE :term${index} ESCAPE '!'`).join(' OR ')})`,
+  )
+  const rankCases = searchRankConditions
+    .map((condition, index) => `WHEN ${condition} THEN ${index + 1}`)
+    .join('\n      ')
+
+  const replacements = {
+    language,
+    phrase: `%${escapeLikeTerm(normalizedQuery)}%`,
+    limit,
+    offset: (page - 1) * limit,
+  }
+  terms.forEach((term, index) => {
+    replacements[`term${index}`] = `%${escapeLikeTerm(term)}%`
+  })
+
+  try {
+    const [result] = await sequelize.query(
+      `
+        WITH matching_posts AS (
+          SELECT
+            p.id,
+            p.country,
+            p.image_url AS "imageUrl",
+            p.post_gallery AS "postGallery",
+            p.author,
+            p.created_at AS "createdAt",
+            pt.language,
+            pt.title,
+            pt.subtitle,
+            pt.country_label AS "countryLabel",
+            pt.text_lead AS "textLead",
+            CASE
+              ${rankCases}
+              ELSE 6
+            END AS relevance
+          FROM posts AS p
+          INNER JOIN post_translations AS pt
+            ON pt.post_id = p.id AND pt.language = :language
+          WHERE ${termConditions.join('\n          AND ')}
+        ),
+        paginated_posts AS (
+          SELECT *
+          FROM matching_posts
+          ORDER BY relevance ASC, "createdAt" DESC, id ASC
+          LIMIT :limit OFFSET :offset
+        )
+        SELECT
+          COALESCE(
+            jsonb_agg(
+              to_jsonb(page_row) - 'relevance'
+              ORDER BY page_row.relevance ASC, page_row."createdAt" DESC, page_row.id ASC
+            ),
+            '[]'::jsonb
+          ) AS posts,
+          (SELECT COUNT(*) FROM matching_posts) AS total
+        FROM paginated_posts AS page_row
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      },
+    )
+
+    const total = Number(result.total)
+    return res.status(200).json({
+      posts: result.posts,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    })
+  } catch (error) {
+    console.error('Error searching posts:', {
+      name: error.name,
+      code: error.parent && error.parent.code,
+    })
+    return res.status(500).json({ message: 'Błąd wyszukiwania postów' })
+  }
+}
 
 exports.getPost = (req, res, next) => {
   const language = getLanguage(req, res)
