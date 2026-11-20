@@ -25,6 +25,7 @@ app.use((req, res, next) => {
 
 app.use('/blog', blogRoutes)
 app.use('/api/v1/newsletter', newsletterRoutes)
+app.get('/api/v1/posts/search', blogController.searchPosts)
 app.get('/api/v1/posts', blogController.getPostByCountry)
 
 sequelize

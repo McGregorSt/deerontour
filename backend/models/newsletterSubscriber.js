@@ -20,12 +20,18 @@ const NewsletterSubscriber = sequelize.define(
       type: DataTypes.STRING(20),
       allowNull: false,
       defaultValue: 'pending',
-      validate: {
-        isIn: [['pending', 'active', 'unsubscribed']],
-      },
+      validate: { isIn: [['pending', 'active', 'confirmed', 'unsubscribed']] },
     },
     confirmationTokenHash: {
       type: DataTypes.STRING(64),
+      allowNull: true,
+    },
+    confirmationTokenExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    confirmationLastSentAt: {
+      type: DataTypes.DATE,
       allowNull: true,
     },
     confirmedAt: {

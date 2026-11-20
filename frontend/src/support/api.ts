@@ -1,5 +1,5 @@
 import { mockPosts } from './mockPosts'
-import { IPost, IPostApiPayload } from './types'
+import { IPost, IPostApiPayload, IPostCardData } from './types'
 import { Language } from '../i18n/translations'
 
 const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || '').replace(/\/$/, '')
@@ -35,13 +35,37 @@ export interface ICountryOption {
   label: string
 }
 
+export interface IPostSearchResponse {
+  posts: IPostCardData[]
+  total: number
+  page: number
+  totalPages: number
+}
+
 export interface INewsletterSubscriptionResponse {
   status: number
   message?: string
 }
 
+export type NewsletterConfirmationResult =
+  | 'confirmed'
+  | 'already_confirmed'
+  | 'expired'
+  | 'invalid'
+  | 'error'
+
+const isNewsletterConfirmationResult = (
+  result: unknown,
+): result is NewsletterConfirmationResult =>
+  result === 'confirmed' ||
+  result === 'already_confirmed' ||
+  result === 'expired' ||
+  result === 'invalid' ||
+  result === 'error'
+
 export const subscribeToNewsletter = async (
   email: string,
+  language: Language = 'EN',
 ): Promise<INewsletterSubscriptionResponse> => {
   const response = await fetch(`${API_BASE_URL}/api/v1/newsletter/subscribe`, {
     method: 'POST',
@@ -49,7 +73,7 @@ export const subscribeToNewsletter = async (
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, language }),
   })
 
   const contentType = response.headers.get('content-type') || ''
@@ -62,6 +86,24 @@ export const subscribeToNewsletter = async (
     status: response.status,
     message: typeof data.message === 'string' ? data.message : undefined,
   }
+}
+
+export const confirmNewsletterSubscription = async (
+  token: string,
+): Promise<NewsletterConfirmationResult> => {
+  const query = new URLSearchParams({ token })
+  const response = await fetch(`${API_BASE_URL}/api/v1/newsletter/confirm?${query}`, {
+    method: 'get',
+    headers: { Accept: 'application/json' },
+  })
+
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('application/json')) {
+    throw new Error('Newsletter API returned a non-JSON response')
+  }
+
+  const data: { result?: unknown } = await response.json()
+  return isNewsletterConfirmationResult(data.result) ? data.result : 'error'
 }
 
 const getJson = async <T>(url: string, fallback: T): Promise<T> => {
@@ -125,6 +167,56 @@ export const fetchPostsByCountry = async (country: string, language: Language = 
   const posts = Array.isArray(data) ? data : data.posts ?? []
 
   return posts.map((post) => localizePost(post, language))
+}
+
+export const searchPosts = async (
+  query: string,
+  language: Language = 'EN',
+  page = 1,
+): Promise<IPostSearchResponse> => {
+  const params = new URLSearchParams({
+    q: query,
+    lang: language,
+    page: String(page),
+  })
+  const response = await fetch(`${API_BASE_URL}/api/v1/posts/search?${params}`, {
+    method: 'get',
+    headers: { Accept: 'application/json' },
+  })
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('application/json')) {
+    throw new Error('Search API returned a non-JSON response')
+  }
+
+  const data = await response.json() as {
+    posts?: IPostCardData[]
+    total?: number
+    page?: number
+    totalPages?: number
+  }
+  if (
+    !Array.isArray(data.posts) ||
+    typeof data.total !== 'number' ||
+    !Number.isSafeInteger(data.total) ||
+    typeof data.page !== 'number' ||
+    !Number.isSafeInteger(data.page) ||
+    typeof data.totalPages !== 'number' ||
+    !Number.isSafeInteger(data.totalPages)
+  ) {
+    throw new Error('Search API returned an invalid response')
+  }
+
+  return {
+    posts: data.posts,
+    total: data.total,
+    page: data.page,
+    totalPages: data.totalPages,
+  }
 }
 
 export const fetchPostByCountry = async (country: string, language: Language = 'EN'): Promise<IPost | null> => {

@@ -1,72 +1,80 @@
 # Backend API
 
-## Newsletter subscription
+## Newsletter double opt-in
 
-`POST /api/v1/newsletter/subscribe` accepts a JSON body containing an `email` string:
+The newsletter uses double opt-in. The backend normalizes and validates each
+email address, saves new subscribers as `pending`, stores only a SHA-256 hash of
+a cryptographically random confirmation token, and sends a confirmation link.
+Clicking the link changes the status to `confirmed`, records `confirmed_at`,
+and clears the token. Tokens expire after 24 hours. Historical `active` rows
+are preserved and treated as already confirmed.
+
+`POST /api/v1/newsletter/subscribe` accepts an email address and optional
+language (`EN` or `PL`):
 
 ```json
 {
-  "email": "user@example.com"
+  "email": "user@example.com",
+  "language": "EN"
 }
 ```
 
-The backend trims surrounding whitespace, normalizes the address to lowercase,
-and validates its format. A new address is saved with the `pending` status. An
-existing address does not create another record; a previously unsubscribed
-address is returned to `pending`, with its prior confirmation data cleared.
-Response bodies are the same for new and existing addresses. The required
-`201`/`200` status distinction still reveals whether an address was already
-stored; the rate limit reduces, but does not eliminate, the possibility of
-address enumeration. Email confirmation and message delivery are not
-implemented yet.
+Addresses are trimmed and lowercased. New and pending addresses receive a
+confirmation email; resends to a pending address are limited to one every five
+minutes. Confirmed and historical `active` addresses do not receive another
+message. Re-subscribing an unsubscribed address resets it to `pending`. The
+response is intentionally the same for all valid addresses to avoid account
+enumeration. If SMTP delivery fails, the pending record remains retryable and
+the send cooldown is cleared; the user-facing response advises retrying if no
+message arrives. Each IP is limited to five subscribe requests per 15 minutes
+in each backend process.
 
-| HTTP status | Response |
+`GET /api/v1/newsletter/confirm?token=...` confirms a valid pending
+subscription. It returns a result code (`confirmed`, `already_confirmed`,
+`expired`, `invalid`, or `error`) for the localized frontend confirmation page.
+The email link opens `NEWSLETTER_SITE_URL/newsletter/confirm?token=...`.
+
+### SMTP and website configuration
+
+Copy `backend/.env.example` to `backend/.env` for local development and provide
+values through environment variables in deployed environments. Required
+newsletter variables:
+
+| Variable | Description |
 | --- | --- |
-| `201 Created` | `{"message":"Żądanie zostało przyjęte"}` for a new address |
-| `200 OK` | `{"message":"Żądanie zostało przyjęte"}` for an existing address |
-| `400 Bad Request` | `{"message":"Podaj prawidłowy adres e-mail"}` |
-| `429 Too Many Requests` | Rate limit exceeded; retry later |
-| `500 Internal Server Error` | `{"message":"Wystąpił błąd serwera"}` |
+| `SMTP_HOST` | SMTP server hostname |
+| `SMTP_PORT` | SMTP server port |
+| `SMTP_SECURE` | Set to `true` for implicit TLS (commonly port 465); otherwise `false` (commonly port 587 with STARTTLS) |
+| `SMTP_USER` | SMTP authentication username |
+| `SMTP_PASSWORD` | SMTP authentication password |
+| `NEWSLETTER_FROM_EMAIL` | Sender address configured/verified with the SMTP provider |
+| `NEWSLETTER_SITE_URL` | Public site origin; must be `https://deerontour.com` or `https://www.deerontour.com` |
 
-Requests are limited to five per IP address per 15-minute window in each
-backend process. No endpoint exposes the subscriber list.
+Database connection variables are `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
+and `DB_PASSWORD`. `PORT` controls the backend HTTP port.
 
-## Applying the newsletter migration
+### Applying migrations
 
-The project has no migration runner; existing database changes are SQL files
-applied manually. Before deploying the code, apply the migration to the same
-PostgreSQL database used by the backend:
+Run the existing migration runner from the repository root against the intended
+local/development PostgreSQL database:
 
-```sh
-cd /var/www/deerontour/backend
-psql -h <host> -U <user> -d <database> -v ON_ERROR_STOP=1 -f migrations/003-newsletter-subscribers.sql
+```powershell
+npm run migrate --workspace=blog_bc
 ```
 
-The migration only creates `newsletter_subscribers`, its status constraint,
-and a unique index on `LOWER(email)`. It is safe to rerun. Do not run it against
-production until the host, user, and database have been verified.
+Migration `004-newsletter-double-opt-in.sql` adds expiry and resend timestamps,
+expands the allowed statuses without changing existing statuses, and indexes
+non-null token hashes. It is idempotent and preserves all subscriber records.
+The runner verifies prior migration checksums. Do not point it at production as
+part of this change; deploy the migration using the project's approved
+production migration procedure separately.
 
-Example request:
+Run backend tests, which use stubs and do not send real mail or connect to a
+database:
 
-```sh
-curl -i -X POST https://deerontour.com/api/v1/newsletter/subscribe \
-  -H "Content-Type: application/json" \
-  -d '{"email":"newsletter-test@example.invalid"}'
+```powershell
+npm test --workspace=blog_bc
 ```
 
-After making that request, verify the record in the same PostgreSQL database:
-
-```sql
-SELECT id, email, status, confirmation_token_hash, confirmed_at,
-       unsubscribed_at, created_at, updated_at
-FROM newsletter_subscribers
-WHERE email = LOWER('newsletter-test@example.invalid');
-```
-
-Run the backend tests with `npm test` from the `backend` directory. They cover
-normalization, invalid input, duplicate states, resubscription, concurrent
-duplicate handling, and rate limiting; they do not require a live database.
-
-The in-memory rate limit is local to one process and is not shared across
-multiple backend instances. Use a shared rate-limit store if the backend is
-later scaled horizontally.
+The IP rate limiter is process-local and is not shared across backend
+instances.

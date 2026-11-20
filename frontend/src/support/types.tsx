@@ -75,6 +75,20 @@ export interface IPost {
   };
 }
 
+export interface IPostCardData {
+  id: string
+  title: string
+  subtitle?: string
+  country: string
+  countryLabel?: string
+  imageUrl: string
+  postGallery?: IPost['postGallery']
+  textLead?: string
+  author: string
+  createdAt: Date | string
+  language?: Language
+}
+
 export type IPostApiTranslation = IPostTranslation & { language: Language }
 
 export type IPostApiPayload = Omit<Partial<IPost>, 'translations'> &

@@ -6,7 +6,7 @@ import PostHeader from '../atoms/Post/PostHeader'
 import PostForwardArrow from '../atoms/Post/PostForwardArrow'
 import PostSubtitle from '../atoms/Post/PostSubtitle'
 import PostTitle from '../atoms/Post/PostTitle'
-import { IPost } from '../../support/types'
+import { IPostCardData } from '../../support/types'
 import { useI18n } from '../../i18n/I18nContext'
 
 const fallbackImage = '/assets/6761b2f4d2ca643ca99c2d90/header.jpg'
@@ -100,7 +100,7 @@ const StyledExcerpt = styled.p`
   -webkit-line-clamp: 3;
 `
 
-const PostCard: React.FC<{ post: IPost; variant?: 'default' | 'grid' }> = ({ post, variant = 'default' }) => {
+const PostCard: React.FC<{ post: IPostCardData; variant?: 'default' | 'grid' }> = ({ post, variant = 'default' }) => {
   const { language } = useI18n()
   const postPath = `/tours/details/${encodeURIComponent(post.country.toLowerCase())}?postId=${encodeURIComponent(post.id)}`
 

@@ -1,4 +1,4 @@
-import { subscribeToNewsletter } from './api'
+import { searchPosts, subscribeToNewsletter } from './api'
 
 const originalFetch = global.fetch
 const fetchMock = jest.fn()
@@ -45,4 +45,37 @@ test('rejects non-JSON API responses so the form can show a generic failure', as
   await expect(
     subscribeToNewsletter('reader@example.com'),
   ).rejects.toThrow('Newsletter API returned a non-JSON response')
+})
+
+test('searches posts with the selected language and page and returns pagination data', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    headers: { get: () => 'application/json; charset=utf-8' },
+    json: async () => ({
+      posts: [{
+        id: 'post-id',
+        country: 'Iceland',
+        continent: 'Europe',
+        title: 'Iceland',
+        subtitle: '',
+        textLead: 'A trip',
+        textParagraphs: [],
+        language: 'PL',
+      }],
+      total: 13,
+      page: 2,
+      totalPages: 2,
+    }),
+  })
+
+  await expect(searchPosts('Iceland', 'PL', 2)).resolves.toMatchObject({
+    total: 13,
+    page: 2,
+    totalPages: 2,
+    posts: [{ title: 'Iceland', language: 'PL' }],
+  })
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/v1/posts/search?q=Iceland&lang=PL&page=2',
+    { method: 'get', headers: { Accept: 'application/json' } },
+  )
 })
