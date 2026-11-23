@@ -86,6 +86,27 @@ test('getPostByCountry rejects non-string or blank country values', () => {
   assert.equal(response.body.message, 'Parametr country musi być nazwą kraju')
 })
 
+test('getPostByCountry applies a valid limit and selected language', async () => {
+  let query
+  Post.findAll = (options) => {
+    query = options
+    return Promise.resolve([])
+  }
+
+  const response = createResponse()
+  blogController.getPostByCountry(
+    { query: { country: 'Vietnam', limit: '4', lang: 'PL' } },
+    response,
+    assert.fail,
+  )
+
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.equal(query.limit, 4)
+  assert.equal(query.include[0].where.language, 'PL')
+  assert.deepEqual(query.order, [['createdAt', 'DESC']])
+})
+
 test('getPosts remains available for the existing posts endpoint', async () => {
   let query
   Post.findAll = (options) => {

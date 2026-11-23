@@ -102,6 +102,14 @@ const listPosts = (req, res) => {
   if (!language) return
 
   const country = req.query.country
+  const limit = req.query.limit === undefined
+    ? undefined
+    : parsePositiveInteger(req.query.limit, undefined, 100)
+  if (limit === null) {
+    return res.status(400).json({
+      message: 'Parametr limit musi być dodatnią liczbą całkowitą',
+    })
+  }
   if (
     country !== undefined &&
     (typeof country !== 'string' || !country.trim())
@@ -125,6 +133,7 @@ const listPosts = (req, res) => {
     ...filters,
     include: [translationInclude(language)],
     order: [['createdAt', 'DESC']],
+    ...(limit ? { limit } : {}),
   })
     .then((posts) => {
       res.status(200).json({

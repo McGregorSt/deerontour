@@ -147,8 +147,14 @@ export const fetchPosts = async (language: Language = 'EN'): Promise<IPost[]> =>
   return []
 }
 
-export const fetchPostsByCountry = async (country: string, language: Language = 'EN'): Promise<IPost[]> => {
-  const query = new URLSearchParams({ country })
+export const fetchPostsByCountry = async (
+  country: string,
+  language: Language = 'EN',
+  limit?: number,
+): Promise<IPost[]> => {
+  const query = new URLSearchParams({ country, lang: language })
+  if (limit !== undefined) query.set('limit', String(limit))
+
   const response = await fetch(`${API_BASE_URL}/api/v1/posts?${query.toString()}`, {
     method: 'get',
     headers: { Accept: 'application/json' },
