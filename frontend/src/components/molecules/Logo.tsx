@@ -68,13 +68,12 @@ const StyledName = styled.div<{ $light: boolean }>`
           background-image:
             linear-gradient(
               90deg,
-              #afb3b7 0%,
-              #76787c 12%,
+              #76787c 0%,
+              #afb3b7 12%,
               #afb3b7 30%,
-              #92969a 48%,
-              /* #afb3b7 52%, */
-              #828589 74%,
-              #bdbfc1 88%,
+              #828589 54%,
+              #afb3b7 67%,
+              #828589 88%,
               #5e6165 100%
             ),
             linear-gradient(

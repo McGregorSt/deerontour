@@ -45,6 +45,7 @@ const StyledMap = styled.div`
 export interface PointMap {
   countryCode: string
   countryName: string
+  country: string
   continent: string
   countrySlug: string
   x: string
@@ -83,6 +84,7 @@ const getDistinctMapPoints = (posts: IPost[]): PointMap[] => {
     pointsByCoordinates.set(coordinateKey, {
       countryCode: `${post.country}-${coordinateKey.replace(',', '-')}`,
       countryName: post.countryLabel || post.country,
+      country: post.country,
       continent: normalizeContinent(post.continent),
       countrySlug: normalizeCountry(post.country),
       x: `${x}%`,
@@ -136,9 +138,9 @@ const WorldMap: React.FC = () => {
                 key={point.countryCode}
                 countryCode={point.countryCode}
                 countryName={point.countryName}
+                country={point.country}
                 continent={point.continent}
                 countrySlug={point.countrySlug}
-                country={point.countryName}
                 x={point.x}
                 y={point.y}
                 description={point.descriptionKey ? t(point.descriptionKey) : undefined}
