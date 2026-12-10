@@ -10,7 +10,8 @@ import UserPage from '../../template/UserPage'
 import { normalizeContinent } from '../../shared/continent'
 import { filterPostsByLocation, getCountriesForPosts, normalizeCountry } from '../../shared/tourFilters'
 
-const heroImage = '/assets/6761b2f4d2ca643ca99c2d90/header.jpg'
+const heroImage = '/assets/iceland/20200701_222533.jpg'
+// const heroImage = '/assets/6761b2f4d2ca643ca99c2d90/header.jpg'
 const continents = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Australia']
 
 const StyledPage = styled.main`

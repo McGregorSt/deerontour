@@ -6,7 +6,8 @@
     "test": "node --test",
     "start": "nodemon app.js",
     "build": "node --check app.js",
-    "migrate": "node migrate.js"
+    "migrate": "node migrate.js",
+    "seed:post-route": "node scripts/seed-post-route.js"
   },
   "author": "",
   "license": "ISC",
@@ -17,6 +18,7 @@
     "express": "^4.21.1",
     "mongodb": "^6.11.0",
     "mongoose": "^8.8.3",
+    "nodemailer": "^10.3.1",
     "pg": "^8.11.1",
     "sequelize": "^6.32.1"
   },

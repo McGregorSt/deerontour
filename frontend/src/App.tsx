@@ -10,6 +10,8 @@ import Tours from './components/organisms/Tours'
 import SelectedTours from './components/organisms/SelectedTours'
 import { I18nProvider } from './i18n/I18nContext'
 import PostsByCountry from './views/PostsByCountry'
+import NewsletterConfirmation from './views/NewsletterConfirmation'
+import SearchResults from './views/SearchResults'
 
 const App = () => {
   return (
@@ -17,6 +19,14 @@ const App = () => {
       <div className='App'>
         <BrowserRouter basename='/'>
           <Routes>
+          <Route
+            path='/newsletter/confirm'
+            element={<NewsletterConfirmation />}
+          />
+          <Route
+            path='/blog/search'
+            element={<SearchResults />}
+          />
           <Route
             path='/'
             element={<Home />}

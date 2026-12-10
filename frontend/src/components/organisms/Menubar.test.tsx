@@ -1,14 +1,26 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import Menubar from './Menubar'
 import { I18nProvider } from '../../i18n/I18nContext'
+
+jest.mock('react-router-dom', () => {
+  const { TextDecoder, TextEncoder } = require('util')
+  Object.assign(globalThis, { TextDecoder, TextEncoder })
+  return jest.requireActual('react-router')
+})
+
+const LocationDisplay: React.FC = () => {
+  const location = useLocation()
+  return <output data-testid='current-location'>{`${location.pathname}${location.search}`}</output>
+}
 
 const renderMenubar = (initialPath = '/') => render(
   <MemoryRouter initialEntries={[initialPath]}>
     <I18nProvider>
       <Menubar />
+      <LocationDisplay />
     </I18nProvider>
   </MemoryRouter>,
 )
@@ -138,4 +150,35 @@ test('closes the language list when clicking outside it', async () => {
   fireEvent.pointerDown(document.body)
 
   expect(languageOptions).not.toBeVisible()
+})
+
+test('opens the search input with focus, clears it, and closes it with Escape', async () => {
+  renderMenubar()
+
+  const searchToggle = screen.getByRole('button', { name: 'Search' })
+  await userEvent.click(searchToggle)
+  const input = screen.getByRole('searchbox', { name: 'Search articles' })
+  expect(input).toHaveFocus()
+
+  await userEvent.type(input, 'Iceland')
+  expect(input).toHaveValue('Iceland')
+  await userEvent.click(screen.getByRole('button', { name: 'Clear search query' }))
+  expect(input).toHaveValue('')
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(searchToggle).toHaveFocus()
+  expect(screen.queryByRole('searchbox', { name: 'Search articles' })).not.toBeInTheDocument()
+
+  await userEvent.click(searchToggle)
+  expect(screen.getByRole('searchbox', { name: 'Search articles' })).toHaveFocus()
+})
+
+test('submits the search phrase to the results URL on Enter', async () => {
+  renderMenubar()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+  const input = screen.getByRole('searchbox', { name: 'Search articles' })
+  await userEvent.type(input, 'Iceland{enter}')
+
+  expect(screen.getByTestId('current-location')).toHaveTextContent('/blog/search?q=Iceland')
 })

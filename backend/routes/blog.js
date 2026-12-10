@@ -9,5 +9,6 @@ router.get('/tours/countries/:continent', blogController.getCountriesByContinent
 router.get('/tours/:continent', blogController.getPostsByContinent)
 router.get('/tours/details/:country', blogController.getPost)
 router.post('/new-post', blogController.createPost)
+router.patch('/tours/:id/route', blogController.updatePostRoute)
 
 module.exports = router

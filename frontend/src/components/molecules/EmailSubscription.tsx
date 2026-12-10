@@ -60,7 +60,7 @@ const StyledFeedback = styled.div<{ $isError: boolean }>`
 `
 
 const EmailSubscription: React.FC<{ title: string; date: string }> = ({ title, date }) => {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const [email, setEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
@@ -80,15 +80,9 @@ const EmailSubscription: React.FC<{ title: string; date: string }> = ({ title, d
     setIsSubmitting(true)
     setFeedback(null)
     try {
-      const result = await subscribeToNewsletter(normalizedEmail)
-
-      if (result.status === 201) {
+      const result = await subscribeToNewsletter(normalizedEmail, language)
+      if (result.status >= 200 && result.status < 300) {
         setFeedback({ message: t('newsletter.success'), isError: false })
-      } else if (result.status === 200) {
-        setFeedback({
-          message: result.message || t('newsletter.requestReceived'),
-          isError: false,
-        })
       } else if (result.status === 400) {
         setFeedback({ message: t('newsletter.invalidEmail'), isError: true })
       } else {

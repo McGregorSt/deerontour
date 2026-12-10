@@ -9,5 +9,6 @@ const subscribeRateLimit = createRateLimiter({
 })
 
 router.post('/subscribe', subscribeRateLimit, newsletterController.subscribe)
+router.get('/confirm', newsletterController.confirm)
 
 module.exports = router

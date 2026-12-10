@@ -19,8 +19,8 @@ const StyledHero = styled.section`
   position: relative;
   display: flex;
   min-height: 680px;
-  height: 82vh;
-  max-height: 980px;
+  height: 91vh;
+  max-height: 1180px;
   align-items: flex-end;
   overflow: hidden;
   padding: clamp(7rem, 15vh, 11rem) var(--page-gutter) clamp(4rem, 9vh, 7rem);
@@ -124,7 +124,7 @@ const StyledHeroLink = styled(Link)`
 const StyledSection = styled.section`
   width: min(calc(100% - var(--page-gutter) * 2), var(--content-width));
   margin: 0 auto;
-  padding: clamp(3.5rem, 8vw, 7rem) 0;
+  padding: clamp(3.5rem, 2vw, 3rem) 0;
 `
 
 const StyledSectionIntro = styled.div`

@@ -11,6 +11,13 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 
 const getInitialLanguage = (): Language => {
   try {
+    if (window.location.pathname === '/newsletter/confirm') {
+      const requestedLanguage = new URLSearchParams(window.location.search).get('lang')
+      if (requestedLanguage === 'PL' || requestedLanguage === 'EN') {
+        return requestedLanguage
+      }
+    }
+
     const savedLanguage = window.localStorage.getItem('app-language')
     return savedLanguage === 'PL' ? 'PL' : 'EN'
   } catch {

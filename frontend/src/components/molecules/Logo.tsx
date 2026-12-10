@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import styled from 'styled-components'
+import styled, { css } from 'styled-components'
 import { useI18n } from '../../i18n/I18nContext'
 
 interface LogoProps {
@@ -53,11 +53,47 @@ const StyledNameWrapper = styled.div`
 
 const StyledName = styled.div<{ $light: boolean }>`
   /* width: 10vw; */
+  width: fit-content;
   font-family: 'underground', sans-serif;
-  color: ${({ $light }) => ($light ? '#eeede8' : '#23251a')};
   font-size: 1.9rem;
   letter-spacing: 0.1rem;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition: color 300ms ease;
+
+  ${({ $light }) =>
+    $light
+      ? css`
+          color: transparent;
+          background-image:
+            linear-gradient(
+              90deg,
+              #76787c 0%,
+              #afb3b7 12%,
+              #afb3b7 30%,
+              #828589 54%,
+              #afb3b7 67%,
+              #828589 88%,
+              #5e6165 100%
+            ),
+            linear-gradient(
+              180deg,
+              rgba(255, 255, 255, 0.14) 0%,
+              rgba(255, 255, 255, 0) 46%,
+              rgba(45, 48, 51, 0.08) 100%
+            );
+          background-blend-mode: screen;
+          background-clip: text;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+        `
+      : css`
+          color: #23251a;
+          background: none;
+          background-clip: border-box;
+          -webkit-background-clip: border-box;
+          -webkit-text-fill-color: #23251a;
+        `}
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;

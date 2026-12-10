@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import styled from 'styled-components'
 import { useI18n } from '../../i18n/I18nContext'
 import { Language, TranslationKey } from '../../i18n/translations'
@@ -292,6 +292,136 @@ const StyledLanguagePicker = styled.div`
   }
 `
 
+const StyledSearchForm = styled.form`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.15rem;
+`
+
+const StyledSearchField = styled.div<{ $expanded: boolean }>`
+  position: relative;
+  width: 280px;
+  max-width: ${({ $expanded }) => ($expanded ? 'min(280px, 30vw)' : '0')};
+  transition:
+    max-width 260ms ease,
+    opacity 180ms ease,
+    visibility 260ms;
+
+  @media (max-width: 1024px) {
+    max-width: ${({ $expanded }) => ($expanded ? 'min(280px, calc(100vw - 8rem))' : '0')};
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`
+
+const StyledSearchInput = styled.input<{ $expanded: boolean; $hasValue: boolean }>`
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: ${({ $expanded, $hasValue }) =>
+    $expanded ? ($hasValue ? '0 2.25rem 0 0.65rem' : '0 0.65rem') : '0'};
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: ${({ $expanded }) => ($expanded ? 1 : 0)};
+  visibility: ${({ $expanded }) => ($expanded ? 'visible' : 'hidden')};
+  transition:
+    max-width 260ms ease,
+    padding 260ms ease,
+    opacity 180ms ease,
+    visibility 260ms;
+
+  &::placeholder {
+    color: inherit;
+    opacity: 0.68;
+  }
+
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    display: none;
+    -webkit-appearance: none;
+  }
+
+  &::-ms-clear,
+  &::-ms-reveal {
+    display: none;
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`
+
+const StyledSearchClearButton = styled.button`
+  position: absolute;
+  top: 50%;
+  right: 0.15rem;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+
+  &:hover,
+  &:focus-visible {
+    opacity: 0.65;
+  }
+
+  &:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 1px;
+  }
+`
+
+const StyledSearchButton = styled.button`
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 19px;
+    height: 19px;
+  }
+`
+
 const StyledMobileMenuToggle = styled.button`
   position: relative;
   z-index: 1003;
@@ -508,12 +638,29 @@ const LanguagePicker: React.FC = () => {
 const Menubar: React.FC = () => {
   const { t } = useI18n()
   const location = useLocation()
+  const navigate = useNavigate()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [isSearchExpanded, setIsSearchExpanded] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const [hasScrolled, setHasScrolled] = useState(() => window.scrollY > 80)
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchToggleRef = useRef<HTMLButtonElement>(null)
   const isPost = location.pathname.startsWith('/tours/details/')
   const isHeroPage = location.pathname === '/' || location.pathname === '/tours' || isPost
   const isScrolled = hasScrolled
+
+  useLayoutEffect(() => {
+    if (!isSearchExpanded) return
+
+    searchInputRef.current?.focus()
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus()
+    })
+
+    return () => window.cancelAnimationFrame(animationFrame)
+  }, [isSearchExpanded])
 
   useEffect(() => {
     const updateScrollState = () => setHasScrolled(window.scrollY > 80)
@@ -565,7 +712,43 @@ const Menubar: React.FC = () => {
 
   useEffect(() => {
     setIsMobileMenuOpen(false)
+    setIsSearchExpanded(false)
   }, [location.pathname])
+
+  const closeSearch = () => {
+    setIsSearchExpanded(false)
+    searchToggleRef.current?.focus()
+  }
+
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      submitSearch()
+    }
+  }
+
+  const handleSearchEscape = (event: React.KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === 'Escape' && isSearchExpanded) {
+      event.preventDefault()
+      event.stopPropagation()
+      closeSearch()
+    }
+  }
+
+  const submitSearch = () => {
+    const query = searchQuery.trim()
+    if (!query) return
+
+    const params = new URLSearchParams({ q: query })
+    navigate(`/blog/search?${params.toString()}`)
+    setIsSearchExpanded(false)
+    setIsMobileMenuOpen(false)
+  }
+
+  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    submitSearch()
+  }
 
   return (
     <>
@@ -598,6 +781,68 @@ const Menubar: React.FC = () => {
             </StyledMenuLink>
           ))}
           <LanguagePicker />
+          <StyledSearchForm
+            role='search'
+            aria-label={t('search.label')}
+            onSubmit={handleSearchSubmit}
+            onKeyDown={handleSearchEscape}
+          >
+            <StyledSearchField $expanded={isSearchExpanded}>
+              <StyledSearchInput
+                ref={searchInputRef}
+                id='menu-search-input'
+                type='search'
+                aria-label={t('search.inputLabel')}
+                aria-hidden={!isSearchExpanded}
+                tabIndex={isSearchExpanded ? 0 : -1}
+                placeholder={t('search.placeholder')}
+                value={searchQuery}
+                $expanded={isSearchExpanded}
+                $hasValue={Boolean(searchQuery)}
+                onKeyDown={handleSearchKeyDown}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                  setSearchQuery(event.target.value)}
+              />
+              {isSearchExpanded && searchQuery && (
+                <StyledSearchClearButton
+                  type='button'
+                  aria-label={t('search.clear')}
+                  onClick={() => {
+                    setSearchQuery('')
+                    searchInputRef.current?.focus()
+                  }}
+                >
+                  <span aria-hidden='true'>×</span>
+                </StyledSearchClearButton>
+              )}
+            </StyledSearchField>
+            <StyledSearchButton
+              ref={searchToggleRef}
+              type='button'
+              aria-label={isSearchExpanded ? t('search.close') : t('search.label')}
+              aria-expanded={isSearchExpanded}
+              aria-controls='menu-search-input'
+              onClick={() => {
+                if (isSearchExpanded) {
+                  closeSearch()
+                } else {
+                  setIsSearchExpanded(true)
+                }
+              }}
+            >
+              <svg
+                aria-hidden='true'
+                viewBox='0 0 24 24'
+                fill='none'
+                stroke='currentColor'
+                strokeWidth='1.7'
+                strokeLinecap='round'
+              >
+                <circle cx='10.8' cy='10.8' r='6.4' />
+                <path d='m15.5 15.5 4.2 4.2' />
+              </svg>
+            </StyledSearchButton>
+          </StyledSearchForm>
         </StyledNav>
         <StyledMobileMenuToggle
           ref={toggleRef}
