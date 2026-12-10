@@ -9,6 +9,7 @@ import PostTableOfContents from '../molecules/PostTableOfContents'
 import { fetchPostByCountry } from '../../support/api'
 import { useI18n } from '../../i18n/I18nContext'
 import { continentTranslationKeys } from '../../i18n/translations'
+import PostRouteMap from '../molecules/PostRouteMap'
 
 const StyledPostWrapper = styled.div`
   display: flex;
@@ -644,6 +645,9 @@ const Post: React.FC<{ post?: IPost }> = ({ post: initialPost }) => {
           </HeroMeta>
           <MobileByline>{t('post.by')} <span>{post.author}</span></MobileByline>
         </HeroInner>
+        {post.routeData?.enabled && (
+          <PostRouteMap route={post.routeData} />
+        )}
       </HeroSection>
 
       <StyledPostContainer>

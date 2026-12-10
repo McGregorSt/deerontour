@@ -2,7 +2,7 @@ import React from 'react'
 import closeIcon from '../../assets/share/close.svg'
 import styled from 'styled-components'
 
-const StyledCloseButton = styled.button`
+export const StyledCloseButton = styled.button`
   display: flex;
   width: 3rem;
   height: 3rem;

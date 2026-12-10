@@ -6,7 +6,8 @@
     "test": "node --test",
     "start": "nodemon app.js",
     "build": "node --check app.js",
-    "migrate": "node migrate.js"
+    "migrate": "node migrate.js",
+    "seed:post-route": "node scripts/seed-post-route.js"
   },
   "author": "",
   "license": "ISC",

@@ -37,6 +37,10 @@ const Post = sequelize.define('Post', {
     type: DataTypes.JSONB,
     allowNull: true,
   },
+  routeData: {
+    type: DataTypes.JSONB,
+    allowNull: true,
+  },
   creator: {
     type: DataTypes.JSONB,
     allowNull: false,

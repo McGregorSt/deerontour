@@ -224,3 +224,110 @@ test('createPost rejects mapData without numeric x and y coordinates', () => {
   assert.equal(response.statusCode, 400)
   assert.match(response.body.message, /mapData/)
 })
+
+test('createPost saves valid route data', async () => {
+  let createdPost
+  Post.create = (postData) => {
+    createdPost = postData
+    return Promise.resolve({ id: 'post-id' })
+  }
+  PostTranslation.bulkCreate = () => Promise.resolve([])
+  sequelize.transaction = (callback) => callback({})
+
+  const response = createResponse()
+  blogController.createPost(
+    {
+      body: {
+        routeData: {
+          enabled: true,
+          title: 'East Coast',
+          stops: [
+            {
+              id: 'ny',
+              order: 1,
+              name: 'New York',
+              country: 'USA',
+              type: 'start',
+              coordinates: { lng: -74, lat: 40.7 },
+            },
+          ],
+          legs: [],
+        },
+        translations: {
+          EN: { title: 'Title', countryLabel: 'Country' },
+          PL: { title: 'Tytuł', countryLabel: 'Kraj' },
+        },
+      },
+    },
+    response,
+    assert.fail,
+  )
+
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.deepEqual(createdPost.routeData.stops[0].coordinates, { lng: -74, lat: 40.7 })
+  assert.equal(response.statusCode, 201)
+})
+
+test('createPost rejects invalid route transport data', () => {
+  const response = createResponse()
+  blogController.createPost(
+    {
+      body: {
+        routeData: {
+          enabled: true,
+          stops: [
+            { id: 'ny', order: 1, name: 'New York', country: 'USA', type: 'start' },
+          ],
+          legs: [{ from: 'ny', to: 'missing', transport: 'car' }],
+        },
+        translations: {
+          EN: { title: 'Title', countryLabel: 'Country' },
+          PL: { title: 'Tytuł', countryLabel: 'Kraj' },
+        },
+      },
+    },
+    response,
+    assert.fail,
+  )
+
+  assert.equal(response.statusCode, 400)
+  assert.match(response.body.message, /trasy/)
+})
+
+test('updatePostRoute updates an existing post without replacing its article data', async () => {
+  const updatedRoute = {
+    enabled: true,
+    title: 'Test route',
+    stops: [
+      { id: 'ny', order: 1, name: 'New York', country: 'USA', type: 'start', coordinates: { lng: -74.006, lat: 40.7128 } },
+    ],
+    legs: [],
+  }
+  let updatedData
+  const post = {
+    routeData: null,
+    update: async (data) => {
+      updatedData = data
+      post.routeData = data.routeData
+    },
+  }
+  const originalFindByPk = Post.findByPk
+  Post.findByPk = async () => post
+
+  try {
+    const response = createResponse()
+    await blogController.updatePostRoute(
+      {
+        params: { id: 'post-id' },
+        body: { routeData: updatedRoute },
+      },
+      response,
+    )
+
+    assert.equal(response.statusCode, 200)
+    assert.deepEqual(updatedData.routeData, updatedRoute)
+  } finally {
+    Post.findByPk = originalFindByPk
+  }
+})

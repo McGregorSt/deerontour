@@ -1,4 +1,4 @@
-import { fetchPostsByCountry, searchPosts, subscribeToNewsletter } from './api'
+import { fetchPostByCountry, fetchPostsByCountry, searchPosts, subscribeToNewsletter } from './api'
 
 const originalFetch = global.fetch
 const fetchMock = jest.fn()
@@ -31,7 +31,7 @@ test('posts the newsletter email as JSON and returns the backend response', asyn
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email: 'reader@example.com' }),
+      body: JSON.stringify({ email: 'reader@example.com', language: 'EN' }),
     },
   )
 })
@@ -78,6 +78,18 @@ test('fetches recent posts for a country with language and limit', async () => {
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/v1/posts?country=Iceland&lang=PL&limit=4',
     { method: 'get', headers: { Accept: 'application/json' } },
+  )
+})
+
+test('does not replace a failed article API response with mock post data', async () => {
+  fetchMock.mockResolvedValue({
+    ok: false,
+    status: 503,
+    headers: { get: () => 'application/json; charset=utf-8' },
+  })
+
+  await expect(fetchPostByCountry('iceland', 'EN')).rejects.toThrow(
+    'API request failed for /blog/tours/details/iceland?lang=EN',
   )
 })
 

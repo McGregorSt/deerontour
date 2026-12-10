@@ -2,6 +2,7 @@ const Post = require('../models/post')
 const PostTranslation = require('../models/postTranslation')
 const sequelize = require('../util/database')
 const { QueryTypes } = require('sequelize')
+const { processRouteData, routingService } = require('../services/routingService')
 
 const translationFields = [
   'language',
@@ -96,6 +97,96 @@ const isValidMapData = (mapData) =>
     !Array.isArray(mapData) &&
     Number.isFinite(mapData.x) &&
     Number.isFinite(mapData.y))
+
+const routeStopTypes = new Set(['start', 'city', 'national_park', 'attraction', 'finish'])
+const routeTransportTypes = new Set(['car', 'plane', 'train', 'ferry', 'walk', 'walking'])
+
+const isValidRouteData = (routeData) => {
+  if (routeData === undefined || routeData === null) return true
+  if (typeof routeData !== 'object' || Array.isArray(routeData)) return false
+  if (typeof routeData.enabled !== 'boolean') return false
+  if (!Array.isArray(routeData.stops) || !Array.isArray(routeData.legs)) return false
+
+  const stopIds = new Set()
+  for (const stop of routeData.stops) {
+    if (
+      !stop ||
+      typeof stop.id !== 'string' ||
+      !stop.id.trim() ||
+      stopIds.has(stop.id) ||
+      !Number.isSafeInteger(stop.order) ||
+      stop.order < 1 ||
+      typeof stop.name !== 'string' ||
+      !stop.name.trim() ||
+      typeof stop.country !== 'string' ||
+      !stop.country.trim() ||
+      !routeStopTypes.has(stop.type)
+    ) {
+      return false
+    }
+    stopIds.add(stop.id)
+  }
+
+  return routeData.legs.every((leg) =>
+    leg &&
+    typeof leg.from === 'string' &&
+    stopIds.has(leg.from) &&
+    typeof leg.to === 'string' &&
+    stopIds.has(leg.to) &&
+    routeTransportTypes.has(leg.transport),
+  )
+}
+
+const geocodeLocation = async (name, country) => {
+  const query = new URLSearchParams({
+    format: 'jsonv2',
+    limit: '1',
+    q: `${name}, ${country}`,
+  })
+
+  const response = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'DeerOnTour/1.0',
+    },
+  })
+  if (!response.ok) return null
+
+  const data = await response.json()
+  if (!Array.isArray(data) || data.length === 0) return null
+
+  const lng = Number(data[0].lon)
+  const lat = Number(data[0].lat)
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+
+  return {
+    coordinates: { lng, lat },
+    geocodedName: typeof data[0].display_name === 'string' ? data[0].display_name : '',
+  }
+}
+
+const prepareRouteData = async (routeData, previousRouteData = null) => {
+  if (!routeData || !routeData.enabled) return routeData
+
+  const stops = await Promise.all(routeData.stops.map(async (stop) => {
+    const existing = stop.coordinates
+    if (
+      existing &&
+      Number.isFinite(existing.lng) &&
+      Number.isFinite(existing.lat)
+    ) {
+      return stop
+    }
+
+    const geocoded = await geocodeLocation(stop.name, stop.country)
+    return geocoded
+      ? { ...stop, ...geocoded }
+      : { ...stop, coordinates: null }
+  }))
+
+  const withGeocodedStops = { ...routeData, stops }
+  return processRouteData(withGeocodedStops, previousRouteData, routingService)
+}
 
 const listPosts = (req, res) => {
   const language = getLanguage(req, res)
@@ -335,7 +426,7 @@ exports.getCountriesByContinent = (req, res, next) => {
     })
 }
 
-exports.createPost = (req, res, next) => {
+exports.createPost = async (req, res, next) => {
   const {
     country,
     continent,
@@ -347,12 +438,19 @@ exports.createPost = (req, res, next) => {
     author,
     modifiedAt,
     mapData,
+    routeData,
     translations,
   } = req.body
 
   if (!isValidMapData(mapData)) {
     return res.status(400).json({
       message: 'Pole mapData musi zawierać współrzędne liczbowe x oraz y',
+    })
+  }
+
+  if (!isValidRouteData(routeData)) {
+    return res.status(400).json({
+      message: 'Nieprawidłowe dane trasy podróży',
     })
   }
 
@@ -378,6 +476,13 @@ exports.createPost = (req, res, next) => {
     })
   }
 
+  let preparedRouteData = routeData ?? null
+  try {
+    preparedRouteData = await prepareRouteData(routeData)
+  } catch (error) {
+    console.error('Route geocoding failed:', error)
+  }
+
   sequelize
     .transaction(async (transaction) => {
       const post = await Post.create(
@@ -392,6 +497,7 @@ exports.createPost = (req, res, next) => {
           author,
           modifiedAt,
           mapData,
+          routeData: preparedRouteData,
         },
         { transaction },
       )
@@ -429,4 +535,40 @@ exports.createPost = (req, res, next) => {
         error: err.message || err,
       })
     })
+}
+
+exports.updatePostRoute = async (req, res) => {
+  const postId = req.params.id
+  const routeData = req.body.routeData
+
+  if (!isValidRouteData(routeData)) {
+    return res.status(400).json({
+      message: 'Nieprawidłowe dane trasy podróży',
+    })
+  }
+
+  try {
+    const post = await Post.findByPk(postId)
+    if (!post) {
+      return res.status(404).json({ message: 'Nie znaleziono posta' })
+    }
+
+    let preparedRouteData = routeData ?? null
+    try {
+      preparedRouteData = await prepareRouteData(routeData, post.routeData)
+    } catch (error) {
+      console.error('Route preparation failed:', error)
+    }
+
+    await post.update({ routeData: preparedRouteData })
+    return res.status(200).json({
+      message: 'Trasa posta została zaktualizowana',
+      routeData: post.routeData,
+    })
+  } catch (error) {
+    console.error('Error updating post route:', error)
+    return res.status(500).json({
+      message: 'Błąd aktualizacji trasy posta',
+    })
+  }
 }

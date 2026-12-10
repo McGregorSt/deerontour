@@ -1,9 +1,10 @@
-import { mockPosts } from './mockPosts'
 import { IPost, IPostApiPayload, IPostCardData } from './types'
 import { Language } from '../i18n/translations'
 
-const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || '').replace(/\/$/, '')
-const shouldUseMockFallback = process.env.REACT_APP_USE_MOCKS === 'true' || process.env.NODE_ENV !== 'production'
+const API_BASE_URL = (
+  process.env.REACT_APP_API_BASE_URL ||
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:9091' : '')
+).replace(/\/$/, '')
 const withLanguage = (url: string, language: Language) => `${url}${url.includes('?') ? '&' : '?'}lang=${language}`
 
 const localizePost = (post: IPostApiPayload, language: Language): IPost => {
@@ -16,7 +17,7 @@ const localizePost = (post: IPostApiPayload, language: Language): IPost => {
     : translations?.[language]
   const translation = requestedTranslation ?? fallbackTranslation
 
-  return {
+  const localized = {
     ...post,
     ...fallbackTranslation,
     ...translation,
@@ -28,6 +29,9 @@ const localizePost = (post: IPostApiPayload, language: Language): IPost => {
       translation?.countryLabel ?? fallbackTranslation?.countryLabel ?? post.countryLabel ?? post.country,
     language,
   } as IPost
+
+  localized.routeData = post.routeData ?? post.route_data ?? localized.routeData ?? null
+  return localized
 }
 
 export interface ICountryOption {
@@ -106,7 +110,7 @@ export const confirmNewsletterSubscription = async (
   return isNewsletterConfirmationResult(data.result) ? data.result : 'error'
 }
 
-const getJson = async <T>(url: string, fallback: T): Promise<T> => {
+const getJson = async <T>(url: string): Promise<T> => {
   try {
     const response = await fetch(`${API_BASE_URL}${url}`, {
       method: 'get',
@@ -124,24 +128,18 @@ const getJson = async <T>(url: string, fallback: T): Promise<T> => {
 
     return await response.json()
   } catch (error) {
-    if (shouldUseMockFallback) {
-      console.warn('Falling back to mock data:', error)
-      return fallback
+    if (error instanceof Error) {
+      throw new Error(`API request failed for ${url}: ${error.message}`)
     }
-
     throw error
   }
 }
 
 export const fetchPosts = async (language: Language = 'EN'): Promise<IPost[]> => {
-  const data = await getJson<{ posts?: IPost[] }>(withLanguage('/blog/tours', language), { posts: [] })
+  const data = await getJson<{ posts?: IPost[] }>(withLanguage('/blog/tours', language))
 
   if (Array.isArray(data.posts) && data.posts.length) {
     return data.posts.map((post) => localizePost(post, language))
-  }
-
-  if (shouldUseMockFallback) {
-    return mockPosts.map((post) => localizePost(post, language))
   }
 
   return []
@@ -227,7 +225,7 @@ export const searchPosts = async (
 
 export const fetchPostByCountry = async (country: string, language: Language = 'EN'): Promise<IPost | null> => {
   const url = withLanguage(`/blog/tours/details/${country.toLowerCase()}`, language)
-  const data = await getJson<{ post?: IPostApiPayload | null } | IPostApiPayload>(url, { post: null })
+  const data = await getJson<{ post?: IPostApiPayload | null } | IPostApiPayload>(url)
   const post = Object.prototype.hasOwnProperty.call(data, 'post')
     ? (data as { post?: IPostApiPayload | null }).post ?? null
     : (data as IPostApiPayload)
@@ -235,24 +233,14 @@ export const fetchPostByCountry = async (country: string, language: Language = '
     return localizePost(post, language)
   }
 
-  if (shouldUseMockFallback) {
-    const post = mockPosts.find((item) => item.country.toLowerCase() === country.toLowerCase()) || mockPosts[0]
-    return post ? localizePost(post, language) : null
-  }
-
   return null
 }
 
 export const fetchPostsByContinent = async (continent: string, language: Language = 'EN'): Promise<IPost | null> => {
   const url = withLanguage(`/blog/tours/continent/${continent.toLowerCase()}`, language)
-  const data = await getJson<{ post?: IPost | null }>(url, { post: null })
+  const data = await getJson<{ post?: IPost | null }>(url)
   if (data.post) {
     return localizePost(data.post, language)
-  }
-
-  if (shouldUseMockFallback) {
-    const post = mockPosts.find((item) => item.continent.toLowerCase() === continent.toLowerCase()) || mockPosts[0]
-    return post ? localizePost(post, language) : null
   }
 
   return null
@@ -263,10 +251,7 @@ export const fetchCountriesByContinent = async (
   language: Language = 'EN',
 ): Promise<ICountryOption[]> => {
   const url = withLanguage(`/blog/tours/countries/${continent.toLowerCase()}`, language)
-  const data = await getJson<{ continent?: string; countries?: (string | ICountryOption)[] }>(url, {
-    continent,
-    countries: [],
-  })
+  const data = await getJson<{ continent?: string; countries?: (string | ICountryOption)[] }>(url)
 
   if (Array.isArray(data.countries) && data.countries.length) {
     return data.countries.reduce<ICountryOption[]>((result, country) => {
@@ -276,21 +261,6 @@ export const fetchCountriesByContinent = async (
       }
       return result
     }, [])
-  }
-
-  if (shouldUseMockFallback) {
-    return mockPosts
-      .filter((item) => item.continent.toLowerCase() === continent.toLowerCase())
-      .map((item) => ({
-        code: item.country,
-        label: item.translations?.[language]?.countryLabel || item.country,
-      }))
-      .reduce<ICountryOption[]>((result, country) => {
-        if (!result.some((item) => item.code === country.code)) {
-          result.push(country)
-        }
-        return result
-      }, [])
   }
 
   return []
