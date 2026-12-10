@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import * as maplibregl from 'maplibre-gl'
 import { LngLatBoundsLike, Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import '../../maplibreWorker'
 import styled from 'styled-components'
 import { useI18n } from '../../i18n/I18nContext'
 import { IPostRoute, IPostRouteLeg, IPostRouteStop, RouteTransport } from '../../support/types'
@@ -11,10 +12,6 @@ import { StyledCloseButton } from '../atoms/CloseButton'
 
 const MAP_STYLE_URL =
   process.env.REACT_APP_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/bright'
-
-maplibregl.setWorkerUrl(
-  process.env.REACT_APP_MAPLIBRE_WORKER_URL || '/maplibre-gl-worker.mjs',
-)
 
 const StyledPreview = styled.button`
   position: absolute;

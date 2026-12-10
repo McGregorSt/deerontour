@@ -6,6 +6,7 @@ jest.mock('maplibre-gl', () => ({
   Map: class {},
   Marker: class {},
 }), { virtual: true })
+jest.mock('../../maplibreWorker', () => ({}))
 
 import { getLegCoordinates } from './PostRouteMap'
 
