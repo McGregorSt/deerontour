@@ -88,6 +88,7 @@ const StyledOverlay = styled.div`
   padding: 1.25rem;
   background: rgba(20, 22, 18, 0.72);
   backdrop-filter: blur(8px);
+  overscroll-behavior: none;
   animation: route-modal-in 220ms ease-out;
 
   @keyframes route-modal-in {
@@ -101,6 +102,14 @@ const StyledOverlay = styled.div`
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0;
+    place-items: stretch;
   }
 `
 
@@ -127,14 +136,14 @@ const StyledModal = styled.div`
     }
   }
 
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  @media (max-width: 600px) {
-    width: calc(100vw - 1rem);
-    height: calc(100dvh - 1rem);
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -147,23 +156,79 @@ const StyledRouteClose = styled(StyledCloseButton)`
   top: 0.75rem;
   right: 0.75rem;
   z-index: 5;
-  scale: 0.6;
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  gap: 0.45rem;
+  padding: 0.5rem 0.75rem;
+  scale: 1;
   opacity: 1;
+  color: #fff;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background-color: rgba(204, 52, 52, 0.82);
+  backdrop-filter: blur(6px);
 
   &:focus-visible {
-    outline: 2px solid #a33b2f;
+    outline: 2px solid #fff;
     outline-offset: 2px;
+  }
+
+  &:hover {
+    background-color: rgba(204, 52, 52, 0.96);
+  }
+
+  img {
+    width: 16px;
+    height: 16px;
+    filter: brightness(0) invert(1);
+  }
+
+  span {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    right: calc(0.75rem + env(safe-area-inset-right, 0px));
+    padding: 0.35rem 0.55rem;
+    gap: 0.3rem;
   }
 `
 
 const StyledModalMap = styled.div`
   min-width: 0;
   height: 100%;
+
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+
+    .maplibregl-ctrl-top-right {
+      top: calc(4.5rem + env(safe-area-inset-top, 0px));
+      right: calc(0.75rem + env(safe-area-inset-right, 0px));
+    }
+
+    .maplibregl-ctrl-bottom-left,
+    .maplibregl-ctrl-bottom-right {
+      bottom: calc(38vh + 1.25rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    @supports (height: 100dvh) {
+      .maplibregl-ctrl-bottom-left,
+      .maplibregl-ctrl-bottom-right {
+        bottom: calc(38dvh + 1.25rem + env(safe-area-inset-bottom, 0px));
+      }
+    }
+  }
 `
 
 const StyledSidePanel = styled.aside`
   min-width: 0;
-  margin-top: 3rem;
+  /* margin-top: 3rem; */
   overflow-y: auto;
   padding: 1.25rem 1.1rem;
   border-left: 1px solid rgba(38, 39, 32, 0.08);
@@ -176,17 +241,34 @@ const StyledSidePanel = styled.aside`
     font-weight: 400;
   }
 
-  @media (max-width: 900px) {
-    max-height: 210px;
-    border-top: 1px solid rgba(38, 39, 32, 0.08);
-    border-left: 0;
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    position: absolute;
+    z-index: 3;
+    right: calc(0.75rem + env(safe-area-inset-right, 0px));
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    left: calc(0.75rem + env(safe-area-inset-left, 0px));
+    max-height: 38vh;
+    max-height: 38dvh;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 0.7rem 0.8rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: rgba(248, 247, 243, 0.9);
+    box-shadow: 0 6px 24px rgba(10, 12, 9, 0.16);
+    backdrop-filter: blur(8px);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 `
 
 const StyledLegend = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
   margin-bottom: 1rem;
 
   span {
@@ -195,6 +277,16 @@ const StyledLegend = styled.div`
     gap: 0.45rem;
     color: #62655d;
     font-size: 0.72rem;
+  }
+
+  @media (max-width: 900px), (max-height: 500px) and (pointer: coarse) {
+    gap: 0.25rem 0.65rem;
+    margin-bottom: 0.55rem;
+
+    span {
+      min-height: 36px;
+      gap: 0.35rem;
+    }
   }
 `
 
@@ -209,6 +301,17 @@ const StyledLegendLine = styled.i<{ $transport: RouteTransport }>`
     if ($transport === 'walk' || $transport === 'walking') return '2px dashed #7a8068'
     return '3px solid #c94a3a'
   }};
+`
+
+const StyledLegendIcon = styled.svg`
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
 `
 
 const StyledStops = styled.ol`
@@ -255,6 +358,48 @@ const transportColors: Record<RouteTransport, string> = {
   ferry: '#4d78a0',
   walk: '#7a8068',
   walking: '#7a8068',
+}
+
+const TransportLegendIcon: React.FC<{ transport: RouteTransport }> = ({ transport }) => {
+  const icon = transport === 'walking' ? 'walk' : transport
+
+  return (
+    <StyledLegendIcon
+      color={transportColors[transport]}
+      viewBox='0 0 24 24'
+      aria-hidden='true'
+      focusable='false'
+    >
+      {icon === 'car' && (
+        <>
+          <path d='M4 13l1.8-5.3A2 2 0 0 1 7.7 6h8.6a2 2 0 0 1 1.9 1.7L20 13v4h-2v-2H6v2H4v-4z' />
+          <path d='M5 12h14M7 9h10' />
+          <circle cx='7.5' cy='14' r='0.5' />
+          <circle cx='16.5' cy='14' r='0.5' />
+        </>
+      )}
+      {icon === 'plane' && (
+        <path d='M2.5 13.5 10 12l2.1-8 1.8-.5 1.1 8 6.5 2.2v1.6l-7.5-1-2.2 5.2-1.5.4-.5-5.1-7.3.4z' />
+      )}
+      {icon === 'train' && (
+        <>
+          <rect x='5' y='3' width='14' height='15' rx='3' />
+          <path d='M8 6h8v5H8zM8 14h.01M16 14h.01M8 18l-2 3M16 18l2 3' />
+        </>
+      )}
+      {icon === 'ferry' && (
+        <>
+          <path d='M8 5h8v5h3l2 6H4l2-6h2zM8 10h8M3 19c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0' />
+        </>
+      )}
+      {icon === 'walk' && (
+        <>
+          <circle cx='14' cy='4.5' r='2' />
+          <path d='m12 8-2 5 3 2 1 5M12 9l4 2 3 1M10 13l-3 5M12 8l-3 2' />
+        </>
+      )}
+    </StyledLegendIcon>
+  )
 }
 
 export const getLegCoordinates = (
@@ -424,7 +569,9 @@ const PostRouteMap: React.FC<PostRouteMapProps> = ({ route }) => {
     if (!open) return
 
     const previousOverflow = document.body.style.overflow
+    const previousDocumentOverflow = document.documentElement.style.overflow
     document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
     previousFocusRef.current = document.activeElement as HTMLElement | null
     closeButtonRef.current?.focus()
 
@@ -435,6 +582,7 @@ const PostRouteMap: React.FC<PostRouteMapProps> = ({ route }) => {
 
     return () => {
       document.body.style.overflow = previousOverflow
+      document.documentElement.style.overflow = previousDocumentOverflow
       document.removeEventListener('keydown', handleKeyDown)
       previousFocusRef.current?.focus()
     }
@@ -508,22 +656,28 @@ const PostRouteMap: React.FC<PostRouteMapProps> = ({ route }) => {
             aria-modal='true'
             aria-label={route.title || t('route.title')}
           >
-            {/* <StyledRouteClose
+            <StyledRouteClose
               ref={closeButtonRef}
               type='button'
               aria-label={t('route.close')}
               onClick={() => setOpen(false)}
             >
               <img src={closeIcon} alt='' />
-            </StyledRouteClose> */}
+              <span>{t('route.closeButton')}</span>
+            </StyledRouteClose>
             <StyledModalMap ref={modalContainerRef} />
             <StyledSidePanel>
               {/* <h2>{route.title || t('route.title')}</h2> */}
-              <StyledLegend aria-label={t('route.legend')}>
+              <StyledLegend role='group' aria-label={t('route.legend')}>
                 {uniqueTransports.map((transport) => (
-                  <span key={transport}>
-                    <StyledLegendLine $transport={transport} />
-                    {t(transportKeys[transport])}
+                  <span
+                    key={transport}
+                    role='img'
+                    aria-label={t(transportKeys[transport])}
+                    title={t(transportKeys[transport])}
+                  >
+                    <StyledLegendLine $transport={transport} aria-hidden='true' />
+                    <TransportLegendIcon transport={transport} />
                   </span>
                 ))}
               </StyledLegend>
